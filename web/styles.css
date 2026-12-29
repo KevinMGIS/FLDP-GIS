@@ -43,3 +43,6 @@
 /* Active parcel: high contrast without obscuring environmental overlays. */
 .swatch.active-parcel{border:3px solid #ff3030;background:transparent}
 .active-parcel-legend{display:flex;align-items:center;gap:7px;padding-left:22px;color:#344a48;font-size:.78rem;font-weight:600}
+
+.route-label.county span{color:#fff;background:#4b5960;border:1px solid #d0dcdf}
+.route-label.local span{color:#1e3432;background:#fffffff0;border:1px solid #9fafaa;max-width:210px;overflow:hidden;text-overflow:ellipsis}

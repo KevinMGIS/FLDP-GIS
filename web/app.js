@@ -55,7 +55,7 @@ $("total-count").textContent=features.length;
 $("qualified-count").textContent=features.filter(f=>f.properties.contiguous>=100).length;
 $("screen-date").textContent=new Date(data.screened+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 const map=L.map("map",{preferCanvas:true,minZoom:7,maxZoom:19,zoomControl:true}).setView([28.55,-82.42],9);
-const panes={roads:350,roadLabels:440,upland:410,wet:415,water:420,unknown:425,parcels:450,selected:460};
+const panes={roads:350,roadLabels:470,upland:410,wet:415,water:420,unknown:425,parcels:450,selected:460};
 for(const [name,z] of Object.entries(panes)){map.createPane(name);map.getPane(name).style.zIndex=z;}
 for(const n of ["roads","roadLabels","upland","wet","water","unknown","selected"])map.getPane(n).style.pointerEvents="none";
 const tnm="https://basemap.nationalmap.gov/arcgis/rest/services";
@@ -63,41 +63,94 @@ const usgs='<a href="https://www.usgs.gov/the-national-map-data-delivery" target
 const aerial=L.tileLayer(tnm+"/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",{attribution:usgs+" · NAIP / orthoimagery",maxNativeZoom:16,maxZoom:19});
 const topo=L.tileLayer(tnm+"/USGSTopo/MapServer/tile/{z}/{y}/{x}",{attribution:usgs,maxNativeZoom:16,maxZoom:19});
 // Render roads for the entire visible map, not one labeled image per 256px tile.
-// ArcGIS can now place and de-duplicate route shields across the viewport.
-function drawSparseRouteLabels(m,group){
+// Road features come from USGS; label placement is controlled by the viewer.
+const roadService="https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer";
+function drawSparseRouteLabels(m,group,routes=window.FLDP_ROAD_LABELS||[]){
   group.clearLayers();
-  if(m.getZoom()>12)return;
   const size=m.getSize(),center=L.point(size.x/2,size.y/2),placed=[];
   const layersVisible=!$("layer-box").hidden;
-  const routePriority=name=>name.startsWith("I-")?0:name.startsWith("US ")?1:2;
+  const routePriority=name=>name.startsWith("I-")?0:name.startsWith("US ")?1:name.startsWith("SR ")?2:name.startsWith("CR ")?3:4;
   const candidates=[];
-  for(const route of (window.FLDP_ROAD_LABELS||[])){
-    if(!/^(I-|US |SR )\d{1,4}[A-Z]?$/.test(route.name))continue;
+  for(const route of routes){
     if(m.getZoom()<10&&routePriority(route.name)>1)continue;
+    const halfWidth=Math.min(105,Math.max(25,route.name.length*3.2+9));
     const inside=[];
     for(const latlng of route.points){
       if(!m.getBounds().contains(latlng))continue;
       const point=m.latLngToContainerPoint(latlng);
-      if(point.x<40||point.y<45||point.x>size.x-40||point.y>size.y-45)continue;
-      if(point.x>size.x-255&&point.y<(layersVisible?310:70))continue;
+      if(point.x<halfWidth+12||point.y<45||point.x>size.x-halfWidth-12||point.y>size.y-45)continue;
+      if(point.x>size.x-255-halfWidth&&point.y<(layersVisible?330:70))continue;
       inside.push({latlng,point,dist:point.distanceTo(center)});
     }
     if(inside.length){
       inside.sort((a,b)=>a.dist-b.dist);
-      candidates.push({route,inside,priority:routePriority(route.name)});
+      candidates.push({route,inside,priority:routePriority(route.name),halfWidth});
     }
   }
-  candidates.sort((a,b)=>a.priority-b.priority||b.inside.length-a.inside.length);
-  const maxLabels=Math.max(6,Math.floor(size.x*size.y/44000));
+  candidates.sort((a,b)=>a.priority-b.priority||(a.route.rank??0)-(b.route.rank??0)||b.inside.length-a.inside.length);
+  const maxLabels=Math.max(5,Math.floor(size.x*size.y/44000));
   for(const c of candidates){
     if(placed.length>=maxLabels)break;
-    const chosen=c.inside.find(x=>placed.every(y=>Math.abs(x.point.x-y.x)>78||Math.abs(x.point.y-y.y)>45));
+    const chosen=c.inside.find(x=>placed.every(y=>Math.abs(x.point.x-y.point.x)>Math.max(78,y.halfWidth+c.halfWidth+12)||Math.abs(x.point.y-y.point.y)>45));
     if(!chosen)continue;
-    const style=c.priority===0?"interstate":c.priority===1?"us":"state";
-    const icon=L.divIcon({className:"route-label "+style,html:"<span>"+c.route.name+"</span>",iconSize:[0,0],iconAnchor:[0,0]});
+    const style=["interstate","us","state","county","local"][c.priority];
+    const icon=L.divIcon({className:"route-label "+style,html:"<span>"+escapeHTML(c.route.name)+"</span>",iconSize:[0,0],iconAnchor:[0,0]});
     L.marker(chosen.latlng,{icon,pane:"roadLabels",interactive:false,keyboard:false}).addTo(group);
-    placed.push(chosen.point);
+    placed.push({point:chosen.point,halfWidth:c.halfWidth});
   }
+}
+async function getDetailedRoadLabels(m,bounds,signal){
+  // Query the actual road centerlines at close scales, not the USGS label layers.
+  // One label per distinct road/route, with a fixed screen-space density limit.
+  const zoom=m.getZoom(),layers=zoom>=15?[29,30,31,32]:[29,30,31];
+  const params=new URLSearchParams({
+    where:"name IS NOT NULL OR interstate IS NOT NULL OR us_route IS NOT NULL OR state_route IS NOT NULL OR county_route IS NOT NULL",
+    geometry:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()].join(","),
+    geometryType:"esriGeometryEnvelope",inSR:"4326",outSR:"4326",
+    spatialRel:"esriSpatialRelIntersects",outFields:"name,interstate,us_route,state_route,county_route",
+    returnGeometry:"true",geometryPrecision:"5",maxAllowableOffset:"0.00003",
+    orderByFields:"Shape_Length DESC",resultRecordCount:"800",f:"json"
+  });
+  const responses=await Promise.allSettled(layers.map(async(id)=>{
+    const r=await fetch(roadService+"/"+id+"/query?"+params,{signal});
+    if(!r.ok)throw Error("Road query unavailable");
+    const json=await r.json();
+    if(json.error||!Array.isArray(json.features))throw Error("Road query failed");
+    return {id,features:json.features};
+  }));
+  const routes=new Map();
+  for(const result of responses){
+    if(result.status!=="fulfilled")continue;
+    for(const f of result.value.features){
+      const a=f.attributes||{};
+      let name="";
+      for(const [key,prefix] of [["interstate","I-"],["us_route","US "],["state_route","SR "],["county_route","CR "]]){
+        const number=String(a[key]||"").trim();
+        if(/^\d{1,4}[A-Z]?$/i.test(number)){name=prefix+number.toUpperCase();break;}
+      }
+      if(!name){
+        name=String(a.name||"").trim().replace(/\s+/g," ");
+        const aliases=[[/^(?:I[ -]?|Interstate\s+)(\d{1,4}[A-Z]?)$/i,"I-"],[/^(?:US|U\.?S\.?)\s*(?:Hwy|Highway|Route)?\s*[ -]?(\d{1,4}[A-Z]?)$/i,"US "],[/^(?:SR|State\s+(?:Road|Route|Hwy|Highway))\s*[ -]?(\d{1,4}[A-Z]?)$/i,"SR "],[/^(?:CR|County\s+(?:Road|Route|Hwy|Highway))\s*[ -]?(\d{1,4}[A-Z]?)$/i,"CR "]];
+        for(const [pattern,prefix] of aliases){const match=name.match(pattern);if(match){name=prefix+match[1].toUpperCase();break;}}
+      }
+      if(!name||name.length>55||/^(unnamed|unknown|no name)$/i.test(name))continue;
+      const key=name.toLowerCase();
+      if(!routes.has(key))routes.set(key,{name,rank:result.value.id,points:[]});
+      const route=routes.get(key);
+      for(const path of f.geometry?.paths||[]){
+        for(let i=1;i<path.length;i++){
+          const p=path[i-1],q=path[i];
+          const x=m.latLngToContainerPoint([p[1],p[0]]),y=m.latLngToContainerPoint([q[1],q[0]]);
+          const n=Math.max(1,Math.min(100,Math.ceil(x.distanceTo(y)/22)));
+          for(let j=0;j<n;j++){
+            const t=(j+.5)/n,latlng=[p[1]+(q[1]-p[1])*t,p[0]+(q[0]-p[0])*t];
+            if(bounds.contains(latlng))route.points.push(latlng);
+          }
+        }
+      }
+    }
+  }
+  return [...routes.values()];
 }
 const Roads=L.Layer.extend({
   options:{attribution:"Roads: "+usgs},
@@ -109,6 +162,7 @@ const Roads=L.Layer.extend({
   onRemove(m){
     m.off("moveend zoomend resize",this.schedule,this);
     clearTimeout(this.timer);this.sequence++;
+    if(this.labelRequest)this.labelRequest.abort();
     if(this.pending)m.removeLayer(this.pending);
     if(this.current)m.removeLayer(this.current);
     if(this.labels)m.removeLayer(this.labels);
@@ -123,6 +177,7 @@ const Roads=L.Layer.extend({
     const m=this.map;
     if(!m)return;
     const sequence=++this.sequence;
+    if(this.labelRequest)this.labelRequest.abort();
     if(this.pending){m.removeLayer(this.pending);this.pending=null;}
     const bounds=m.getBounds(),size=m.getSize();
     if(size.x<1||size.y<1)return;
@@ -131,11 +186,17 @@ const Roads=L.Layer.extend({
     const width=Math.max(1,Math.round(size.x*factor)),height=Math.max(1,Math.round(size.y*factor));
     const bbox=[sw.x,sw.y,ne.x,ne.y].join(",");
     drawSparseRouteLabels(m,this.labels);
+    if(m.getZoom()>12){
+      const controller=new AbortController();this.labelRequest=controller;
+      getDetailedRoadLabels(m,bounds,controller.signal).then(routes=>{
+        if(this.map===m&&sequence===this.sequence&&!controller.signal.aborted&&routes.length)
+          drawSparseRouteLabels(m,this.labels,routes);
+      }).catch(()=>{ /* Generalized route labels remain as a safe fallback. */ });
+    }
     const parameters={bbox,bboxSR:"3857",imageSR:"3857",size:width+","+height,format:"png32",transparent:"true",f:"image",dpi:"96"};
-    // At regional scales keep road features but suppress USGS labels; one
-    // label per route is drawn from the generalized centerline data.
-    if(m.getZoom()<=12)parameters.layers="show:8,9,10,11,27,28,29,30,31,32,33,34";
-    const url="https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/export?"+new URLSearchParams(parameters).toString();
+    // Only transport features; never show native repeated labels.
+    parameters.layers="show:8,9,10,11,12,27,28,29,30,31,32,33,34,35,36,37,38";
+    const url=roadService+"/export?"+new URLSearchParams(parameters).toString();
     const image=L.imageOverlay(url,bounds,{pane:"roads",opacity:0,interactive:false});
     this.pending=image;
     image.on("load",()=>{
