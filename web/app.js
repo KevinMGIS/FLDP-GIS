@@ -164,7 +164,7 @@ const styles={
   water: {color:"#2e70c9",weight:.65,fillColor:"#4389eb",fillOpacity:.62},
   upland: {color:"#41934c",weight:.7,fillColor:"#82d188",fillOpacity:.38},
   unknown:{color:"#8e6ad3",weight:.65,fillColor:"#bca7f6",fillOpacity:.55},
-  selected:{color:"#fff7dc",weight:4,opacity:1,fill:false,dashArray:"8 5"}
+  selected:{color:"#ff3030",weight:5,opacity:1,fill:false}
 };
 const overlays={};
 for(const n of ["wet","water","upland","unknown"]){
