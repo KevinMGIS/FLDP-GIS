@@ -1,0 +1,5 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "sh scripts/build-netlify.sh"
+  publish = "dist"

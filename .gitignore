@@ -11,3 +11,6 @@ __pycache__/
 *.qix
 *.prj
 *.cpg
+
+.netlify/
+dist/

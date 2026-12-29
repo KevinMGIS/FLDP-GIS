@@ -2,12 +2,44 @@
 (() => {
 "use strict";
 const $ = id => document.getElementById(id);
-const data = window.PARCEL_SCREENING;
-if (!data || !data.parcels || !window.L) {
-  $("results").textContent = "The parcel data or mapping library could not be loaded. Run the export script and reload.";
-  $("result-count").textContent = "Data unavailable";
-  return;
+function validDataset(data) {
+  if (!data || data.schema!==1 || typeof data.screened!=="string") throw Error("Not a supported screening dataset.");
+  const kinds=["parcels","upland","wet","water","unknown"];
+  for(const k of kinds){
+    if(data[k]?.type!=="FeatureCollection" || !Array.isArray(data[k].features)) throw Error("Missing "+k+" layer.");
+    if(data[k].features.some(f=>f.type!=="Feature"||!f.properties||typeof f.properties.key!=="string"||!["Polygon","MultiPolygon"].includes(f.geometry?.type)||!Array.isArray(f.geometry.coordinates))) throw Error("Invalid feature in "+k+" layer.");
+  }
+  const p=data.parcels.features, keys=new Set(p.map(f=>f.properties.key));
+  if(!p.length||keys.size!==p.length)throw Error("Empty or duplicate parcel identifiers.");
+  for(const f of p){
+    const a=f.properties;
+    if(!["Pasco","Citrus","Hernando"].includes(a.county)||!["parcelId","owner","address","lookup","useCode","checkUse"].every(k=>typeof a[k]==="string")||!["gross","wet","water","upland","percent","contiguous","parts","unmapped","built","nwiExtra"].every(k=>Number.isFinite(a[k])&&a[k]>=0)||a.gross<=0)throw Error("Invalid parcel attributes.");
+  }
+  if(kinds.slice(1).some(k=>data[k].features.some(f=>!keys.has(f.properties.key))))throw Error("Unmatched overlay parcel.");
+  return data;
 }
+function showLoader(message){
+  document.body.classList.add("awaiting-data");
+  $("load-panel").hidden=false;
+  $("export-btn").disabled=true;
+  if(message)$("load-message").textContent=message;
+  $("screening-file").addEventListener("change",async()=>{
+    const file=$("screening-file").files[0];if(!file)return;
+    $("load-message").textContent="Reading screening file…";
+    let parsed;
+    try{
+      if(file.size>40*1024*1024)throw Error("This file exceeds the 40 MB limit.");
+      let content=(await file.text()).trim();
+      const marker="window.PARCEL_SCREENING = ";
+      if(content.startsWith(marker))content=content.slice(marker.length).replace(/;\s*$/,"");
+      parsed=validDataset(JSON.parse(content));
+    }catch(e){$("load-message").textContent="Unable to read this file: "+e.message;$("screening-file").value="";return;}
+    $("load-panel").hidden=true;
+    document.body.classList.remove("awaiting-data");
+    init(parsed);
+  });
+}
+function init(data) {
 const features = data.parcels.features;
 const byKey = new Map(features.map(f => [f.properties.key, f]));
 const format = (x, digits=1) => Number(x).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits});
@@ -202,4 +234,7 @@ $("export-btn").onclick=()=>{
 };
 saveState();applyFilters(true);
 window.addEventListener("resize",()=>map.invalidateSize({pan:false}));
+ }
+ if(!window.L){$("result-count").textContent="Mapping library unavailable";return;}
+ if(window.PARCEL_SCREENING){try{init(validDataset(window.PARCEL_SCREENING));}catch(e){showLoader("Unable to load the bundled data: "+e.message);}}else showLoader();
 })();

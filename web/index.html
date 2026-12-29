@@ -14,6 +14,16 @@
   <div class="headline-stats"><div><strong id="total-count">—</strong><small>Candidate parcels</small></div><div><strong id="qualified-count">—</strong><small>100+ contiguous upland ac</small></div></div>
   <button id="export-btn" class="button primary" title="Export shortlisted parcels as CSV">Export shortlist <span id="saved-count" class="badge">0</span></button>
 </header>
+<section id="load-panel" class="load-panel" aria-labelledby="load-title" hidden>
+  <div class="load-card">
+    <p class="load-eyebrow">FLDP GIS · Parcel Explorer</p>
+    <h2 id="load-title">Open a parcel screening file</h2>
+    <p>The viewer is ready. Select the screening dataset supplied by the project owner to explore its parcels, imagery and wetland layers.</p>
+    <label for="screening-file" class="load-label">Screening file (.js or .json)</label>
+    <input type="file" id="screening-file" accept=".js,.json,application/json,text/javascript">
+    <p id="load-message" role="status" aria-live="polite">Your screening file stays in your browser. It is not uploaded to Netlify.</p>
+  </div>
+</section>
 <main class="workspace">
 <section class="sidebar" aria-label="Parcel results">
   <div class="filters">

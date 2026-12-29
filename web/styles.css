@@ -18,3 +18,17 @@
 .sidebar .detail .detail-close{white-space:nowrap}
 .sidebar .detail .detail-actions .button{flex:1}
 @media(max-width:680px){.sidebar.show-detail{height:auto;min-height:0}.sidebar .detail{overflow:visible}.sidebar .detail .acre-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sidebar .detail .acre-grid strong{font-size:1.12rem}.sidebar .detail .acre-grid>div{padding:9px}}
+
+/* Public viewer: import a local screening file without transmitting its contents. */
+.load-panel{max-width:650px;margin:clamp(35px,11vh,120px) auto;padding:0 20px}
+.load-panel[hidden]{display:none}
+.load-card{padding:34px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #17373512}
+.load-eyebrow{font-size:.8rem;color:#286d56;font-weight:750;letter-spacing:.045em}
+.load-card h2{font-size:1.8rem;line-height:1.2;margin:10px 0 12px}
+.load-card p{margin:10px 0;color:var(--muted)}
+.load-label{display:block;margin-top:24px;margin-bottom:8px;font-size:.9rem}
+.load-card input{width:100%;padding:13px;border:1px dashed #9dbab0;border-radius:8px;background:#f5f9f7;color:var(--ink)}
+.load-card #load-message{font-size:.84rem;margin-top:15px}
+.awaiting-data .workspace{display:none}
+.awaiting-data .headline-stats,.awaiting-data #export-btn{visibility:hidden}
+@media(max-width:680px){.load-card{padding:22px}.load-panel{margin:28px auto}.awaiting-data .headline-stats,.awaiting-data #export-btn{display:none}}
