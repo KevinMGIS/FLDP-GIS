@@ -1,6 +1,6 @@
 # FLDP GIS — Parcel Explorer
 
-A buildless, local-first browser map for screening large undeveloped land in Pasco, Citrus and Hernando Counties. No GIS software is required for the viewer, and it does not need a database. Candidate dataset is **not tracked in Git**: the underlying parcels are public records, but the curated acquisition search and shortlist should stay private until an authorized hosting plan is chosen.
+A buildless, local-first browser map for screening large undeveloped land in Pasco, Citrus and Hernando Counties. No GIS software is required for the viewer, and it does not need a database. The owner approved public access to the curated candidate data. The display-only dataset is tracked in Git; raw county GIS sources and browser-local shortlists are not.
 
 ## Open
 
@@ -36,7 +36,7 @@ Screening values do **not** represent surveyed or legally developable acres. Aer
 
 ## Deployment
 
-Netlify runs scripts/build-netlify.sh and publishes dist/. The build copies only the public app files and a placeholder screening script, never the local dataset. When the bundled dataset is absent, the viewer prompts a visitor to select the supplied screening.js or JSON file; it is parsed in their browser and is not uploaded. The project owner can share the file via a private channel. Do not publish the raw web directory or upload the generated dataset to a public repo. Before deploying, choose server-side access control that protects **all static assets**, including data/screening.js; a client-side password prompt is not security. Shortlists are stored only in each user's browser, not shared across users. No tracking or analytics. Third-party basemap requests are sent to USGS; no parcel IDs, owners or selected-property data are sent by the application.
+Netlify runs scripts/build-netlify.sh and publishes dist/. The build copies the approved viewer and display dataset, so all 399 records load automatically. If the bundled data is unavailable, visitors can import a screening file locally (not uploaded). Shortlists are stored only in each user's browser, not shared across users. No tracking or analytics. Third-party basemap requests are sent to USGS; no parcel IDs or owner names are sent by the application.
 
 ## Sources
 

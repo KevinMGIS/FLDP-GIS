@@ -1,6 +1,7 @@
-# Derived screening data contains non-public acquisition selections.
+# Track only the explicitly approved public screening dataset.
 web/data/*
 !web/data/.gitkeep
+!web/data/screening.js
 .DS_Store
 __pycache__/
 *.pyc
