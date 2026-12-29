@@ -26,7 +26,7 @@ The script reads the three **_100Ac_UplandScreen.shp** files and **Upland_Screen
 
 - Candidate filters (county, owner, parcel identifier, site address, minimum gross and largest contiguous upland acreage)
 - Rank results by largest contiguous upland, total upland, gross area, percentage or owner
-- Aerial and topographic basemaps from USGS The National Map; toggle transportation and parcel overlays
+- Aerial and topographic basemaps from USGS The National Map; toggle transportation and parcel overlays. At regional zoom, show one compact label per visible named major route, using USGS generalized road centerlines (regenerate with scripts/export_road_labels.py).
 - Mapped wetlands, water, upland and unmapped area from the combined SWFWMD 2023 + NWI assessment
 - Parcel details and county search links; Citrus individual record links
 - Browser-local shortlist, CSV export (spreadsheet formula injection protected)

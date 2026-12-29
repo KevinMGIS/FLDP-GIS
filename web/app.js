@@ -55,24 +55,105 @@ $("total-count").textContent=features.length;
 $("qualified-count").textContent=features.filter(f=>f.properties.contiguous>=100).length;
 $("screen-date").textContent=new Date(data.screened+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
 const map=L.map("map",{preferCanvas:true,minZoom:7,maxZoom:19,zoomControl:true}).setView([28.55,-82.42],9);
-const panes={roads:350,upland:410,wet:415,water:420,unknown:425,parcels:450,selected:460};
+const panes={roads:350,roadLabels:440,upland:410,wet:415,water:420,unknown:425,parcels:450,selected:460};
 for(const [name,z] of Object.entries(panes)){map.createPane(name);map.getPane(name).style.zIndex=z;}
-for(const n of ["roads","upland","wet","water","unknown","selected"])map.getPane(n).style.pointerEvents="none";
+for(const n of ["roads","roadLabels","upland","wet","water","unknown","selected"])map.getPane(n).style.pointerEvents="none";
 const tnm="https://basemap.nationalmap.gov/arcgis/rest/services";
 const usgs='<a href="https://www.usgs.gov/the-national-map-data-delivery" target="_blank" rel="noopener noreferrer">USGS The National Map</a>';
 const aerial=L.tileLayer(tnm+"/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}",{attribution:usgs+" · NAIP / orthoimagery",maxNativeZoom:16,maxZoom:19});
 const topo=L.tileLayer(tnm+"/USGSTopo/MapServer/tile/{z}/{y}/{x}",{attribution:usgs,maxNativeZoom:16,maxZoom:19});
-const Roads=L.TileLayer.extend({
-  getTileUrl(c) {
-    const r=20037508.342789244,n=2**c.z,s=2*r/n;
-    const bbox=[-r+c.x*s,r-(c.y+1)*s,-r+(c.x+1)*s,r-c.y*s].join(",");
-    return "https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/export?"+new URLSearchParams({bbox,bboxSR:"3857",imageSR:"3857",size:"256,256",format:"png32",transparent:"true",f:"image",dpi:"96"}).toString();
+// Render roads for the entire visible map, not one labeled image per 256px tile.
+// ArcGIS can now place and de-duplicate route shields across the viewport.
+function drawSparseRouteLabels(m,group){
+  group.clearLayers();
+  if(m.getZoom()>12)return;
+  const size=m.getSize(),center=L.point(size.x/2,size.y/2),placed=[];
+  const layersVisible=!$("layer-box").hidden;
+  const routePriority=name=>name.startsWith("I-")?0:name.startsWith("US ")?1:2;
+  const candidates=[];
+  for(const route of (window.FLDP_ROAD_LABELS||[])){
+    if(!/^(I-|US |SR )\d{1,4}[A-Z]?$/.test(route.name))continue;
+    if(m.getZoom()<10&&routePriority(route.name)>1)continue;
+    const inside=[];
+    for(const latlng of route.points){
+      if(!m.getBounds().contains(latlng))continue;
+      const point=m.latLngToContainerPoint(latlng);
+      if(point.x<40||point.y<45||point.x>size.x-40||point.y>size.y-45)continue;
+      if(point.x>size.x-255&&point.y<(layersVisible?310:70))continue;
+      inside.push({latlng,point,dist:point.distanceTo(center)});
+    }
+    if(inside.length){
+      inside.sort((a,b)=>a.dist-b.dist);
+      candidates.push({route,inside,priority:routePriority(route.name)});
+    }
+  }
+  candidates.sort((a,b)=>a.priority-b.priority||b.inside.length-a.inside.length);
+  const maxLabels=Math.max(6,Math.floor(size.x*size.y/44000));
+  for(const c of candidates){
+    if(placed.length>=maxLabels)break;
+    const chosen=c.inside.find(x=>placed.every(y=>Math.abs(x.point.x-y.x)>78||Math.abs(x.point.y-y.y)>45));
+    if(!chosen)continue;
+    const style=c.priority===0?"interstate":c.priority===1?"us":"state";
+    const icon=L.divIcon({className:"route-label "+style,html:"<span>"+c.route.name+"</span>",iconSize:[0,0],iconAnchor:[0,0]});
+    L.marker(chosen.latlng,{icon,pane:"roadLabels",interactive:false,keyboard:false}).addTo(group);
+    placed.push(chosen.point);
+  }
+}
+const Roads=L.Layer.extend({
+  options:{attribution:"Roads: "+usgs},
+  onAdd(m){
+    this.map=m;this.sequence=0;this.current=null;this.pending=null;this.labels=L.layerGroup().addTo(m);
+    m.on("moveend zoomend resize",this.schedule,this);
+    this.schedule();
+  },
+  onRemove(m){
+    m.off("moveend zoomend resize",this.schedule,this);
+    clearTimeout(this.timer);this.sequence++;
+    if(this.pending)m.removeLayer(this.pending);
+    if(this.current)m.removeLayer(this.current);
+    if(this.labels)m.removeLayer(this.labels);
+    this.pending=this.current=this.labels=null;
+    this.map=null;
+  },
+  schedule(){
+    clearTimeout(this.timer);
+    this.timer=setTimeout(()=>this.refresh(),160);
+  },
+  refresh(){
+    const m=this.map;
+    if(!m)return;
+    const sequence=++this.sequence;
+    if(this.pending){m.removeLayer(this.pending);this.pending=null;}
+    const bounds=m.getBounds(),size=m.getSize();
+    if(size.x<1||size.y<1)return;
+    const sw=L.CRS.EPSG3857.project(bounds.getSouthWest()),ne=L.CRS.EPSG3857.project(bounds.getNorthEast());
+    const factor=Math.min(1,2048/Math.max(size.x,size.y));
+    const width=Math.max(1,Math.round(size.x*factor)),height=Math.max(1,Math.round(size.y*factor));
+    const bbox=[sw.x,sw.y,ne.x,ne.y].join(",");
+    drawSparseRouteLabels(m,this.labels);
+    const parameters={bbox,bboxSR:"3857",imageSR:"3857",size:width+","+height,format:"png32",transparent:"true",f:"image",dpi:"96"};
+    // At regional scales keep road features but suppress USGS labels; one
+    // label per route is drawn from the generalized centerline data.
+    if(m.getZoom()<=12)parameters.layers="show:8,9,10,11,27,28,29,30,31,32,33,34";
+    const url="https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/export?"+new URLSearchParams(parameters).toString();
+    const image=L.imageOverlay(url,bounds,{pane:"roads",opacity:0,interactive:false});
+    this.pending=image;
+    image.on("load",()=>{
+      if(this.map!==m||sequence!==this.sequence)return;
+      if(this.current)m.removeLayer(this.current);
+      image.setOpacity(1);this.current=image;this.pending=null;
+    });
+    image.on("error",()=>{
+      if(this.map!==m||sequence!==this.sequence)return;
+      m.removeLayer(image);this.pending=null;this.fire("tileerror");
+    });
+    image.addTo(m);
   }
 });
-const roads=new Roads("",{pane:"roads",maxZoom:19,minZoom:10,attribution:"Roads: "+usgs});
+const roads=new Roads();
 function tileFailure(e) {
   $("map-status").hidden=false;
-  $("map-status").textContent=e.target===roads?"Some road tiles are unavailable. Try the Street / topo map.":"Some basemap tiles are unavailable. Parcel layers remain usable.";
+  $("map-status").textContent=e.target===roads?"The road overlay is temporarily unavailable. Try the Street / topo map.":"Some basemap tiles are unavailable. Parcel layers remain usable.";
 }
 for(const layer of [aerial,topo,roads])layer.on("tileerror",tileFailure);
 aerial.addTo(map);roads.addTo(map);

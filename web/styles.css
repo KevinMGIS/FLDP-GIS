@@ -32,3 +32,10 @@
 .awaiting-data .workspace{display:none}
 .awaiting-data .headline-stats,.awaiting-data #export-btn{visibility:hidden}
 @media(max-width:680px){.load-card{padding:22px}.load-panel{margin:28px auto}.awaiting-data .headline-stats,.awaiting-data #export-btn{display:none}}
+
+/* Single compact route label per visible road at regional zoom. */
+.route-label{pointer-events:none;background:transparent!important;border:none!important}
+.route-label span{position:absolute;display:inline-block;white-space:nowrap;transform:translate(-50%,-50%);font:650 11px/1.15 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:3px 5px;border-radius:4px;box-shadow:0 1px 3px #0006}
+.route-label.interstate span{color:#fff;background:#274866;border:1px solid #c8d8e4}
+.route-label.us span{color:#203638;background:#f7f5ec;border:1px solid #42514a}
+.route-label.state span{color:#fcf9ee;background:#35463bd9;border:1px solid #bdc6b5}
