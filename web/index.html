@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>FLDP GIS · Parcel Explorer</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div class="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="m8 12 12-5 12 5-12 5zm0 8 12 5 12-5M8 28l12 5 12-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg></div><div><h1>Parcel Explorer</h1><p>FLDP GIS · West Central Florida</p></div></div>
+  <div class="headline-stats"><div><strong id="total-count">—</strong><small>Candidate parcels</small></div><div><strong id="qualified-count">—</strong><small>100+ contiguous upland ac</small></div></div>
+  <button id="export-btn" class="button primary" title="Export shortlisted parcels as CSV">Export shortlist <span id="saved-count" class="badge">0</span></button>
+</header>
+<main class="workspace">
+<section class="sidebar" aria-label="Parcel results">
+  <div class="filters">
+    <div class="section-title"><h2>Find a parcel</h2><button id="reset-btn" class="text-button">Reset</button></div>
+    <label class="sr-only" for="search">Search owner, parcel ID or location</label>
+    <input id="search" type="search" placeholder="Owner, parcel ID, location…" autocomplete="off">
+    <div class="form-grid"><label>County<select id="county"><option value="">All counties</option><option>Pasco</option><option>Citrus</option><option>Hernando</option></select></label>
+    <label>Sort by<select id="sort"><option value="contiguous">Largest contiguous</option><option value="upland">Total upland</option><option value="gross">Gross acreage</option><option value="percent">Upland percentage</option><option value="owner">Owner A–Z</option></select></label></div>
+    <div class="form-grid"><label>Min. gross acres<input id="gross" type="number" min="0" step="1" value="100"></label><label>Min. contiguous ac<input id="contiguous" type="number" min="0" step="1" value="0"></label></div>
+    <div class="quick"><button id="qualify" class="chip" aria-pressed="false">100+ contiguous ac</button><button id="shortlist" class="chip" aria-pressed="false">★ Shortlist</button><button id="unflagged" class="chip" aria-pressed="false">Hide review flags</button></div>
+  </div>
+  <div class="results-bar"><span id="result-count" role="status" aria-live="polite">Loading parcels…</span><button id="fit-btn" class="text-button">Fit map</button></div>
+  <aside id="detail" class="detail" aria-label="Selected parcel" hidden></aside>
+  <div id="results" class="results" role="list" aria-label="Matching parcels"></div>
+  <footer class="sidebar-footer">Screening date: <span id="screen-date">Dec 29, 2026</span> · <button id="method-btn" class="text-button">Sources & methodology</button></footer>
+</section>
+<section class="map-pane" aria-label="Interactive parcel map">
+  <div id="map" aria-label="Map of candidate parcels"></div>
+  <div class="map-controls">
+    <div class="control-row"><label for="basemap" class="sr-only">Basemap</label><select id="basemap"><option value="aerial">Aerial imagery</option><option value="topo">Street / topo map</option><option value="none">No basemap</option></select><button id="layers-btn" class="button small" aria-expanded="true">Layers</button></div>
+    <div id="layer-box" class="layer-box">
+      <label><input type="checkbox" data-layer="roads" checked> <span class="swatch road"></span> Roads & transportation</label>
+      <label><input type="checkbox" data-layer="parcels" checked> <span class="swatch parcel"></span> Parcel boundaries</label>
+      <label><input type="checkbox" data-layer="wet" checked> <span class="swatch wet"></span> Mapped wetlands</label>
+      <label><input type="checkbox" data-layer="water" checked> <span class="swatch water"></span> Surface water</label>
+      <label><input type="checkbox" data-layer="upland"> <span class="swatch upland"></span> Potential upland</label>
+      <label><input type="checkbox" data-layer="unknown"> <span class="swatch unknown"></span> Unmapped area</label>
+      <p>Wetland and upland overlays are clipped to candidates.</p>
+    </div>
+    <div id="map-status" class="map-status" hidden role="status"></div>
+  </div>
+  <div id="map-hint" class="map-hint">Select a parcel on the map or in the list to explore its acreage.</div>
+</section>
+</main>
+<dialog id="method-dialog"><div class="dialog-head"><h2>Screening methodology</h2><button class="button small" id="close-method" autofocus>Close</button></div><p>Results are an initial land-screening tool, not a survey or a finding that land is legally developable.</p><ul><li>County parcel data: Pasco, Hernando and Citrus. Initial screening: 100+ geometry acres, vacant or agricultural land without recorded buildings, and exclusion of known institutional/public owners. Some uses need aerial verification.</li><li>Wetlands and water: <a href="https://www45.swfwmd.state.fl.us/arcgis12/rest/services/OpenData/LandUseLandCoverPost2014/MapServer/3" target="_blank" rel="noopener noreferrer">SWFWMD 2023 land use / land cover</a>, cross-checked with <a href="https://www.fws.gov/program/national-wetlands-inventory/download-state-wetlands-data" target="_blank" rel="noopener noreferrer">USFWS National Wetlands Inventory</a>. Both are combined without double counting; water takes precedence where categories overlap.</li><li>Potential upland is the parcel area outside mapped wetlands, water and unmapped gaps. Largest contiguous upland is the largest single connected remaining polygon; no minimum width, setbacks or access tests were applied.</li><li>Basemap imagery and transportation: <a href="https://www.usgs.gov/the-national-map-data-delivery" target="_blank" rel="noopener noreferrer">USGS The National Map</a>. Imagery age varies; imagery and roads require an internet connection.</li></ul><p>Before purchase, verify ownership, access, zoning, floodplains, utilities, easements, environmental restrictions, current land use and a field-delineated wetland boundary.</p></dialog>
+<noscript>This map requires JavaScript.</noscript>
+<script src="vendor/leaflet.js"></script>
+<script src="data/screening.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

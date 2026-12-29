@@ -1,0 +1,13 @@
+# Derived screening data contains non-public acquisition selections.
+web/data/*
+!web/data/.gitkeep
+.DS_Store
+__pycache__/
+*.pyc
+*.gpkg
+*.shp
+*.shx
+*.dbf
+*.qix
+*.prj
+*.cpg
